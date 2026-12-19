@@ -42,10 +42,22 @@ VARIANTS = ("baseline", "balanced")
 NICKNAMES = {
     "baseline": "timing_demo_baseline",
     "balanced": "timing_demo_balanced",
+    "uploaded": "uploaded_design",
 }
 CONFIG_FILES = {
     "baseline": "flow/configs/baseline.mk",
     "balanced": "flow/configs/balanced.mk",
+    "uploaded": "flow/configs/uploaded.mk",
+}
+RTL_FILES = {
+    "baseline": "rtl/baseline.v",
+    "balanced": "rtl/balanced.v",
+    "uploaded": "rtl/uploaded.v",
+}
+SDC_FILES = {
+    "baseline": "flow/constraints/timing_demo.sdc",
+    "balanced": "flow/constraints/timing_demo.sdc",
+    "uploaded": "flow/constraints/uploaded.sdc",
 }
 
 
@@ -98,14 +110,23 @@ def command_doctor(args: argparse.Namespace) -> int:
             print(f"{env_name}={value!r} does not match project root {ROOT}")
             missing.append(f"{env_name} path mismatch")
 
-    required_inputs = (
+    required_inputs = [
         ROOT / "rtl" / "baseline.v",
         ROOT / "rtl" / "balanced.v",
         ROOT / "flow" / "configs" / "baseline.mk",
         ROOT / "flow" / "configs" / "balanced.mk",
         ROOT / "flow" / "constraints" / "timing_demo.sdc",
         ROOT / "scripts" / "sta_reports.tcl",
-    )
+    ]
+    if (ROOT / CONFIG_FILES["uploaded"]).exists():
+        required_inputs.extend(
+            (
+                ROOT / RTL_FILES["uploaded"],
+                ROOT / SDC_FILES["uploaded"],
+                ROOT / CONFIG_FILES["uploaded"],
+                ROOT / "scripts" / "upload_inputs.py",
+            )
+        )
     for path in required_inputs:
         if not path.is_file():
             print(f"Project input missing: {path}")
@@ -194,13 +215,15 @@ def _gds_file(flow_home: Path, nickname: str) -> Path:
 
 def _input_hashes(variant: str) -> dict[str, str]:
     config = ROOT / CONFIG_FILES[variant]
-    rtl = ROOT / "rtl" / f"{variant}.v"
+    rtl = ROOT / RTL_FILES[variant]
     shared = [
-        ROOT / "flow" / "constraints" / "timing_demo.sdc",
+        ROOT / SDC_FILES[variant],
         ROOT / "scripts" / "sta_reports.tcl",
         config,
         rtl,
     ]
+    if variant == "uploaded":
+        shared.append(ROOT / "scripts" / "upload_inputs.py")
     hashes = {}
     for path in shared:
         digest = hashlib.sha256()
@@ -272,6 +295,11 @@ def _load_variant(flow_home: Path, variant: str) -> dict[str, Any]:
         reports,
         final_paths=final_paths,
     )
+    if variant == "uploaded":
+        for line in (ROOT / CONFIG_FILES[variant]).read_text(encoding="utf-8").splitlines():
+            if line.startswith("export DESIGN_NAME = "):
+                summary["design_name"] = line.partition("=")[2].strip()
+                break
     summary["gds_file"] = str(gds)
     return summary
 
@@ -421,7 +449,11 @@ def build_parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="Run one or both ORFS design variants")
     selection = run.add_mutually_exclusive_group(required=True)
     selection.add_argument("--all", action="store_true", help="Run baseline and balanced sequentially")
-    selection.add_argument("--variant", choices=VARIANTS, help="Run a single design")
+    selection.add_argument(
+        "--variant",
+        choices=tuple(CONFIG_FILES),
+        help="Run one design (including an uploaded design when its config is present)",
+    )
     run.add_argument("--orfs-dir", help="OpenROAD-flow-scripts checkout (or set OPENROAD_FLOW_HOME)")
     run.add_argument("--cores", type=int, default=2, choices=range(1, 3), help="OpenROAD core limit (default: 2)")
     run.set_defaults(func=command_run)

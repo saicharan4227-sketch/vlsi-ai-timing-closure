@@ -22,11 +22,38 @@
       </div>
       <div id="run-meta" class="run-meta"></div>
     </section>
+    <section class="panel upload-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">CLOUD EDA INPUT</p><h2>Run a new RTL design</h2></div>
+        <p id="upload-backend-status" class="upload-status">Checking authenticated upload backend...</p>
+      </div>
+      <p class="upload-help">Choose a Verilog <code>.v</code> file and its SDC constraints. The local bridge validates both, then pushes a dedicated upload branch to start the real SKY130HD GitHub Actions flow.</p>
+      <form id="upload-form">
+        <label class="upload-field">Top-level module
+          <input id="upload-top-module" name="top_module" type="text" required pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="64" placeholder="e.g. up_counter8">
+        </label>
+        <div class="file-fields">
+          <label class="upload-field">Verilog RTL (.v)
+            <input id="upload-rtl" name="rtl" type="file" accept=".v,text/x-verilog" required>
+          </label>
+          <label class="upload-field">SDC constraints (.sdc)
+            <input id="upload-sdc" name="sdc" type="file" accept=".sdc,text/plain" required>
+          </label>
+        </div>
+        <p class="sdc-subset">Accepted SDC commands: <code>create_clock</code>, <code>set_input_delay</code>, <code>set_output_delay</code>, <code>set_clock_uncertainty</code>, <code>set_load</code>, and <code>set_input_transition</code>. Each command must use the static <code>[get_ports ...]</code> or <code>[get_clocks ...]</code> form; arbitrary Tcl is rejected.</p>
+        <label class="consent"><input id="upload-consent" type="checkbox" required> I have permission to publish these design files. The RTL and SDC will be committed to a branch in the public GitHub repository and processed by GitHub Actions.</label>
+        <div class="upload-actions">
+          <button id="upload-submit" type="submit" disabled>Submit to cloud EDA</button>
+          <span id="upload-message" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+      <div id="upload-run" class="upload-run" hidden></div>
+    </section>
     <section id="metric-cards" class="cards"></section>
     <section class="panel">
       <div class="panel-heading">
         <div><p class="eyebrow">MEASURED DELTAS</p><h2>Timing and physical metrics</h2></div>
-        <p class="legend"><span class="dot base"></span> Baseline <span class="dot balanced"></span> Balanced</p>
+        <p id="comparison-legend" class="legend"><span class="dot base"></span> Baseline <span class="dot balanced"></span> Balanced</p>
       </div>
       <div class="charts">
         <div class="chart-card"><h3>Setup / hold WNS (ns)</h3><div id="timing-chart" class="chart"></div></div>
@@ -40,10 +67,7 @@
         <div><p class="eyebrow">PHYSICAL DESIGN</p><h2>Final placed-cell layouts</h2></div>
         <p class="legend">Placement view derived from final DEF and SKY130HD LEF</p>
       </div>
-      <div class="layout-grid">
-        <figure><figcaption>Baseline</figcaption><img src="../results/images/layout-baseline.svg" alt="Baseline standard-cell placement layout" onerror="this.closest('figure').classList.add('missing')"></figure>
-        <figure><figcaption>Balanced</figcaption><img src="../results/images/layout-balanced.svg" alt="Balanced standard-cell placement layout" onerror="this.closest('figure').classList.add('missing')"></figure>
-      </div>
+      <div id="layout-grid" class="layout-grid"></div>
       <p class="footnote">These SVGs show standard-cell placement from the final DEF, not routed-metal masks or a rendered GDSII.</p>
     </section>
     <section class="panel">

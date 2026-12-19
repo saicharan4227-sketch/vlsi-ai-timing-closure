@@ -52,14 +52,28 @@ No WSL, Ubuntu, Docker, virtual machine, EDA tool or Python package is installed
 - Image: `openroad/orfs@sha256:2e177cf6c7f093469247381bef02e71e34ee0943314cc555cc07ee835fd9dc46` (Linux/amd64, ORFS `26Q4-803-g11b9bde20`, 1.63 GB compressed; verified from Docker Hub on 2026-12-19).
 - Tools/platform: Yosys, OpenROAD with integrated OpenSTA, the ORFS flow, and the bundled SKY130HD platform.
 - Resource cap: one serial job, at most two CPU cores, and a 90-minute job timeout.
-- Trigger: pushes to `repair/**` branches and manual `workflow_dispatch`; no scheduled runs are enabled.
+- Trigger: pushes to `repair/**` and `upload/**` branches and manual `workflow_dispatch`; no scheduled runs are enabled.
 - Artifact retention: 7 days to limit storage use. No package cache or self-hosted runner is configured.
 
 The workflow is [.github/workflows/ppa.yml](.github/workflows/ppa.yml). After the project is in an authorized GitHub repository, open **Actions → Cloud RTL-to-GDSII PPA → Run workflow**. The job checks Python tests and RTL equivalence, runs both full RTL-to-GDSII variants serially, validates their final GDSII/DEF, generates reports, and uploads a `sky130hd-ppa-<run>` artifact. Extract the artifact to get `results/dashboard.html`, SVG graphs/layout views, GDSII/DEF, metadata, logs, and reports.
 
 GitHub usage allowances depend on repository visibility and the signed-in account plan. This workflow does not query private billing/quota data and cannot guarantee remaining minutes; check the account's Actions usage before dispatching. Manual-only triggering, bounded runtime, and short artifact retention are intended to avoid unnecessary resource use. No paid runner, paid container registry, or paid service is used.
 
-The workflow does not publish to GitHub Pages. The downloaded `results/dashboard.html` is self-contained and opens directly in a browser; no local server or software install is needed.
+The workflow does not publish to GitHub Pages. The downloaded `results/dashboard.html` contains the measured report and opens directly in a browser. The source dashboard also has an upload form; to submit a design, run its local Python-standard-library bridge as described below.
+
+## Upload a new design from the dashboard
+
+From a clean checkout of the authorized repository on the `repair/ci-hardening` branch, start the loopback-only dashboard and authenticated upload bridge:
+
+```powershell
+python scripts/upload_server.py --open
+```
+
+In the dashboard's **Run a new RTL design** panel, enter the top-level module, choose one `.v` Verilog file and one `.sdc` file, then confirm the publication notice and select **Submit to cloud EDA**. The bridge uses the existing Git and authenticated `gh` CLI; it does not put a GitHub token in browser JavaScript or install packages. It validates the files, creates a dedicated `upload/<module>-<id>` branch, and pushes it. The `upload/**` workflow trigger then runs the full ORFS `finish` flow in the pinned cloud container and packages the actual GDSII, DEF, SPEF, timing/area/power/congestion reports, logs, placement SVG, and single-design dashboard. The page links to the Actions run; download its artifact to inspect the measured outputs.
+
+**Public-repository warning:** uploaded RTL, SDC, and generated artifacts are pushed to this public repository and processed by GitHub Actions. Do not upload proprietary, confidential, credential-bearing, or otherwise restricted designs. The UI requires explicit publication consent. The upload SDC validator accepts only single-line `create_clock`, `set_input_delay`, `set_output_delay`, `set_clock_uncertainty`, `set_load`, and `set_input_transition` constraints using static port/clock collections; arbitrary Tcl and external RTL includes are rejected.
+
+The uploaded-design run performs synthesis and physical optimization through ORFS and reports evidence-based recommendations. It does **not** invent a before/after RTL comparison or claim an RTL transformation; for a measured optimization comparison, make and formally verify a separate candidate RTL revision, then run the baseline/balanced comparison flow.
 
 For code-only tests with Python already available, the parser and renderer tests use only the Python standard library:
 
@@ -98,7 +112,7 @@ Recommendation rules explain the triggering evidence and propose investigation s
 rtl/                 Equivalent baseline and balanced RTL
 flow/configs/        ORFS SKY130HD configuration for each variant
 flow/constraints/    Demonstration timing constraints
-scripts/             ORFS runner, parser, recommendations, report/layout artifact generator
+scripts/             ORFS runner, parser, recommendations, upload bridge, report/layout artifact generators
 dashboard/           Dependency-free browser dashboard
 tests/               Python parser/layout tests and RTL equivalence testbench
 docs/                Engineering notes and interview preparation

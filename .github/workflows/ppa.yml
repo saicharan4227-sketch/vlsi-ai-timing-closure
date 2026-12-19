@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - 'repair/**'
+      - 'upload/**'
   workflow_dispatch:
 
 permissions:
@@ -87,7 +88,7 @@ jobs:
               openroad -version
             '
 
-      - name: Run both complete SKY130HD RTL-to-GDSII flows
+      - name: Run the SKY130HD RTL-to-GDSII flow
         run: |
           docker run --rm --cpus=2 \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=$PROJECT_WORKSPACE" \
@@ -108,8 +109,17 @@ jobs:
               test -d "$PROJECT_ROOT"
               test -w "$PROJECT_WORKSPACE/results"
               python3 scripts/eda.py doctor --orfs-dir "$OPENROAD_FLOW_HOME"
-              python3 scripts/eda.py run --all --orfs-dir "$OPENROAD_FLOW_HOME" --cores 2
-              python3 scripts/render_artifacts.py --orfs-dir "$OPENROAD_FLOW_HOME"
+              if [ -f flow/configs/uploaded.mk ]; then
+                python3 scripts/upload_inputs.py --validate \
+                  --rtl rtl/uploaded.v \
+                  --sdc flow/constraints/uploaded.sdc \
+                  --config flow/configs/uploaded.mk
+                python3 scripts/eda.py run --variant uploaded --orfs-dir "$OPENROAD_FLOW_HOME" --cores 2
+                python3 scripts/render_uploaded_artifacts.py --orfs-dir "$OPENROAD_FLOW_HOME"
+              else
+                python3 scripts/eda.py run --all --orfs-dir "$OPENROAD_FLOW_HOME" --cores 2
+                python3 scripts/render_artifacts.py --orfs-dir "$OPENROAD_FLOW_HOME"
+              fi
             '
 
       - name: Add measured report to the workflow summary

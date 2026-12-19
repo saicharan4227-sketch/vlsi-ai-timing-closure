@@ -19,6 +19,12 @@ function card(label, before, after, unit, digits = 3) {
     <span class="sub">Baseline ${number(before, digits)} ${escapeText(unit)} &middot; ${escapeText(delta)}</span></article>`;
 }
 
+function singleCard(label, value, unit, digits = 3) {
+  return `<article class="metric-card"><span class="label">${escapeText(label)}</span>
+    <span class="value">${number(value, digits)}<small> ${escapeText(unit)}</small></span>
+    <span class="sub">Measured routed ORFS result</span></article>`;
+}
+
 function drawBars(target, entries, unit, digits = 3) {
   const host = $(target);
   if (!entries.some((entry) => typeof entry.base === "number" || typeof entry.balanced === "number")) {
@@ -106,12 +112,163 @@ function renderCongestion(comparison) {
         <span class="key">${escapeText(key)}</span><span class="value">${number(value, 3)}</span></div>`);
     }
   }
+  const resultPrefix = window.PPA_REPORT ? "variants" : "../results/variants";
   const links = Object.keys(comparison).map((variant) =>
-    `<a href="../results/variants/${encodeURIComponent(variant)}/reports/congestion.rpt">View ${escapeText(variant)} OpenROAD congestion report</a>`
+    `<a href="${resultPrefix}/${encodeURIComponent(variant)}/reports/congestion.rpt">View ${escapeText(variant)} OpenROAD congestion report</a>`
   ).join("");
   $("#congestion").innerHTML = rows.length
     ? `${rows.join("")}<p class="report-links">${links}</p>`
     : `<div class="empty">No numeric congestion/overflow metric was emitted by this ORFS run.</div><p class="report-links">${links}</p>`;
+}
+
+function renderLayouts(designs) {
+  const host = $("#layout-grid");
+  const imagePrefix = window.PPA_REPORT ? "images" : "../results/images";
+  host.innerHTML = designs.map(({ label, variant }) =>
+    `<figure><figcaption>${escapeText(label)}</figcaption>
+      <img src="${imagePrefix}/layout-${encodeURIComponent(variant)}.svg"
+        alt="${escapeText(label)} standard-cell placement layout"
+        onerror="this.closest('figure').classList.add('missing')"></figure>`
+  ).join("");
+}
+
+function renderSingleDesign(report) {
+  const design = report.design;
+  if (!design || report.run?.results_are_tool_generated !== true) {
+    throw new Error("The uploaded-design report is incomplete or is not marked as tool-generated.");
+  }
+  const metrics = design.metrics || {};
+  const variant = design.variant || "uploaded";
+  $("#run-status").textContent = "Measured ORFS single-design run";
+  $("#run-meta").textContent = `Run ${report.run.run_id} · ${report.run.platform} · core limit ${report.run.core_limit}`;
+  $(".intro h2").textContent = "Uploaded design";
+  $(".intro p").textContent = "Measured post-route metrics and recommendations for this uploaded RTL and SDC.";
+  $("#comparison-legend").textContent = `${variant} · routed OpenROAD result`;
+  $("#metric-cards").innerHTML = [
+    singleCard("Setup WNS", metrics.setup_wns_ns, "ns"),
+    singleCard("Setup TNS", metrics.setup_tns_ns, "ns"),
+    singleCard("Hold WNS", metrics.hold_wns_ns, "ns"),
+    singleCard("Hold TNS", metrics.hold_tns_ns, "ns"),
+    singleCard("Cell area", metrics.area_um2, "um2", 1),
+    singleCard("Total power", metrics.power_w, design.tool_provenance?.power_units || "unit unavailable", 6),
+  ].join("");
+  drawBars("#timing-chart", [
+    { label: "Setup", base: metrics.setup_wns_ns },
+    { label: "Hold", base: metrics.hold_wns_ns },
+  ], "ns");
+  drawBars("#area-chart", [{ label: "Area", base: metrics.area_um2 }], "um2", 1);
+  drawBars("#power-chart", [{
+    label: "Power",
+    base: metrics.power_w,
+  }], design.tool_provenance?.power_units || "unit unavailable", 6);
+  renderPaths({ [variant]: design });
+  renderRecommendations({ [variant]: design });
+  renderCongestion({ [variant]: design });
+  renderLayouts([{ label: `${variant} final placement`, variant }]);
+  const rows = [
+    ["Setup TNS (ns)", metrics.setup_tns_ns],
+    ["Hold TNS (ns)", metrics.hold_tns_ns],
+    ["Cell area (um2)", metrics.area_um2],
+    ["Total power (W)", metrics.power_w],
+    ["Setup status", design.setup_status],
+    ["Hold status", design.hold_status],
+  ].map(([label, value]) =>
+    `<tr><td>${escapeText(label)}</td><td>${escapeText(typeof value === "number" ? number(value) : value)}</td></tr>`
+  ).join("");
+  $("#delta-table").innerHTML = `<table class="delta-table"><thead><tr><th>Measured metric</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function initializeUploadForm() {
+  const form = $("#upload-form");
+  const button = $("#upload-submit");
+  const status = $("#upload-backend-status");
+  const message = $("#upload-message");
+  const runPanel = $("#upload-run");
+  let backendReady = false;
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    const health = await response.json();
+    backendReady = response.ok && health.ready === true;
+    status.textContent = health.message || "Upload backend unavailable.";
+    status.classList.toggle("ready", backendReady);
+    status.classList.toggle("error", !backendReady);
+  } catch {
+    status.textContent = "Upload backend unavailable. Open this page from the local authenticated upload server to submit designs.";
+    status.classList.add("error");
+  }
+  button.disabled = !backendReady;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!backendReady) return;
+    const rtlFile = $("#upload-rtl").files[0];
+    const sdcFile = $("#upload-sdc").files[0];
+    if (!rtlFile || !sdcFile) {
+      message.textContent = "Select both a Verilog RTL file and an SDC file.";
+      return;
+    }
+    if (!rtlFile.name.toLowerCase().endsWith(".v") || !sdcFile.name.toLowerCase().endsWith(".sdc")) {
+      message.textContent = "Choose a .v Verilog file and a .sdc constraints file.";
+      return;
+    }
+    button.disabled = true;
+    message.textContent = "Validating files and creating a dedicated GitHub Actions run...";
+    try {
+      const payload = {
+        top_module: $("#upload-top-module").value.trim(),
+        rtl: await rtlFile.text(),
+        sdc: await sdcFile.text(),
+        public_consent: $("#upload-consent").checked,
+      };
+      const response = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "GitHub submission failed.");
+      runPanel.hidden = false;
+      runPanel.replaceChildren();
+      const branchText = document.createElement("p");
+      branchText.textContent = `Branch: ${result.branch} · commit ${result.commit.slice(0, 12)}`;
+      const runLink = document.createElement("a");
+      runLink.href = result.workflow_url;
+      runLink.target = "_blank";
+      runLink.rel = "noopener noreferrer";
+      runLink.textContent = "Open GitHub Actions";
+      const state = document.createElement("p");
+      state.id = "upload-run-state";
+      state.textContent = "Waiting for GitHub Actions to queue the EDA run...";
+      runPanel.append(branchText, runLink, state);
+      message.textContent = "Submission pushed. The cloud workflow runs the uploaded RTL through OpenROAD/ SKY130HD.";
+      pollRun(result.branch, state, runLink);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function pollRun(branch, state, runLink) {
+  let attempts = 0;
+  const poll = async () => {
+    attempts += 1;
+    try {
+      const response = await fetch(`/api/runs?branch=${encodeURIComponent(branch)}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not read run status.");
+      if (result.run) {
+        runLink.href = result.run.url;
+        const conclusion = result.run.conclusion ? ` · ${result.run.conclusion}` : "";
+        state.textContent = `GitHub Actions: ${result.run.status}${conclusion}`;
+        if (result.run.status === "completed") return;
+      }
+    } catch (error) {
+      state.textContent = error.message;
+    }
+    if (attempts < 120) window.setTimeout(poll, 12000);
+  };
+  window.setTimeout(poll, 4000);
 }
 
 async function main() {
@@ -121,6 +278,10 @@ async function main() {
       const response = await fetch("../results/summary.json", { cache: "no-store" });
       if (!response.ok) throw new Error("No measured results/summary.json found.");
       report = await response.json();
+    }
+    if (report.design) {
+      renderSingleDesign(report);
+      return;
     }
     const baseline = report.baseline;
     const balanced = report.balanced;
@@ -146,6 +307,10 @@ async function main() {
     renderRecommendations({ baseline, balanced });
     renderTable({ baseline, balanced }, report.delta_balanced_minus_baseline || {});
     renderCongestion({ baseline, balanced });
+    renderLayouts([
+      { label: "Baseline", variant: "baseline" },
+      { label: "Balanced", variant: "balanced" },
+    ]);
   } catch (error) {
     $("#run-status").textContent = "No comparison loaded";
     $("#metric-cards").innerHTML = '<article class="metric-card"><span class="label">Status</span><span class="value">Awaiting EDA</span><span class="sub">No synthetic metrics are displayed.</span></article>';
@@ -155,4 +320,5 @@ async function main() {
   }
 }
 
+initializeUploadForm();
 main();
