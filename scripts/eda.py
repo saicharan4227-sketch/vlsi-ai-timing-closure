@@ -237,7 +237,12 @@ def _load_variant(flow_home: Path, variant: str) -> dict[str, Any]:
         "congestion report": reports / "congestion.rpt",
         "final timing report": reports / "6_finish.rpt",
     }
-    missing = [f"{label}: {path}" for label, path in required.items() if not path.is_file()]
+    missing = []
+    for label, path in required.items():
+        if not path.is_file():
+            missing.append(f"{label} is missing: {path}")
+        elif path.stat().st_size == 0:
+            missing.append(f"{label} is empty: {path}")
     if missing:
         raise FileNotFoundError("Required flow outputs are missing:\n" + "\n".join(missing))
     metrics = load_json(required["metadata"])
@@ -288,8 +293,8 @@ def _archive_variant(flow_home: Path, variant: str, summary: dict[str, Any]) -> 
     output_results.mkdir(parents=True, exist_ok=True)
     for filename in ("6_final.gds", "6_final.def", "6_final.spef"):
         source = flow_results / filename
-        if not source.is_file():
-            raise FileNotFoundError(f"ORFS final layout file is missing: {source}")
+        if not source.is_file() or source.stat().st_size == 0:
+            raise FileNotFoundError(f"ORFS final layout file is missing or empty: {source}")
         shutil.copy2(source, output_results / filename)
 
     summary["report_directory"] = f"results/variants/{variant}/reports"

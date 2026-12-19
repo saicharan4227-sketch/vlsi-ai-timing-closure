@@ -6,7 +6,13 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from scripts.eda import _archive_diagnostics, _archive_variant, _run_make, command_doctor
+from scripts.eda import (
+    _archive_diagnostics,
+    _archive_variant,
+    _load_variant,
+    _run_make,
+    command_doctor,
+)
 
 
 class EdaRunnerTests(unittest.TestCase):
@@ -125,6 +131,49 @@ class EdaRunnerTests(unittest.TestCase):
                 summary["spef_file"],
                 "results/variants/baseline/results/6_final.spef",
             )
+
+    def test_load_variant_rejects_empty_required_congestion_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            reports = root / "reports"
+            reports.mkdir()
+            for name in (
+                "metadata.json",
+                "setup_critical.json",
+                "hold_critical.json",
+                "setup_violations.json",
+                "hold_violations.json",
+                "6_finish.rpt",
+            ):
+                (reports / name).write_text("{}", encoding="utf-8")
+            (reports / "congestion.rpt").write_text("", encoding="utf-8")
+
+            with (
+                patch("scripts.eda._report_directory", return_value=reports),
+                patch("scripts.eda._gds_file", return_value=root / "6_final.gds"),
+            ):
+                with self.assertRaisesRegex(FileNotFoundError, "congestion report is empty"):
+                    _load_variant(root, "baseline")
+
+    def test_archive_rejects_empty_final_gds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = root / "project"
+            flow_home = root / "orfs"
+            nickname = "timing_demo_baseline"
+            reports = flow_home / "flow" / "reports" / "sky130hd" / nickname / "base"
+            logs = flow_home / "flow" / "logs" / "sky130hd" / nickname / "base"
+            results = flow_home / "flow" / "results" / "sky130hd" / nickname / "base"
+            reports.mkdir(parents=True)
+            logs.mkdir(parents=True)
+            results.mkdir(parents=True)
+            (results / "6_final.gds").write_bytes(b"")
+            (results / "6_final.def").write_text("DEF", encoding="utf-8")
+            (results / "6_final.spef").write_text("*SPEF", encoding="utf-8")
+
+            with patch("scripts.eda.ROOT", project):
+                with self.assertRaisesRegex(FileNotFoundError, "missing or empty"):
+                    _archive_variant(flow_home, "baseline", {})
 
 
 if __name__ == "__main__":
