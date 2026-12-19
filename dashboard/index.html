@@ -52,13 +52,13 @@
     <section id="metric-cards" class="cards"></section>
     <section class="panel">
       <div class="panel-heading">
-        <div><p class="eyebrow">MEASURED DELTAS</p><h2>Timing and physical metrics</h2></div>
+        <div><p id="metrics-eyebrow" class="eyebrow">MEASURED DELTAS</p><h2>Timing and physical metrics</h2></div>
         <p id="comparison-legend" class="legend"><span class="dot base"></span> Baseline <span class="dot balanced"></span> Balanced</p>
       </div>
       <div class="charts">
         <div class="chart-card"><h3>Setup / hold WNS (ns)</h3><div id="timing-chart" class="chart"></div></div>
         <div class="chart-card"><h3>Area (um2)</h3><div id="area-chart" class="chart"></div></div>
-        <div class="chart-card"><h3>Total power (W)</h3><div id="power-chart" class="chart"></div></div>
+        <div class="chart-card"><h3 id="power-chart-title">Total power (W)</h3><div id="power-chart" class="chart"></div></div>
       </div>
       <div id="delta-table"></div>
     </section>
