@@ -89,14 +89,14 @@ def command_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_make(flow_home: Path, config: Path, cores: int, target: str) -> None:
+def _run_make(flow_dir: Path, config: Path, cores: int, target: str) -> None:
     env = os.environ.copy()
     env["PROJECT_ROOT"] = str(ROOT)
     env["NUM_CORES"] = str(cores)
     command = [
         "make",
         "-C",
-        str(flow_home / "flow"),
+        str(flow_dir),
         f"DESIGN_CONFIG={config}",
         f"NUM_CORES={cores}",
         target,

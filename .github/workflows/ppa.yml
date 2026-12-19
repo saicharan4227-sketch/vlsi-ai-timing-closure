@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 90
     env:
       OPENROAD_IMAGE: openroad/orfs@sha256:2e177cf6c7f093469247381bef02e71e34ee0943314cc555cc07ee835fd9dc46
+      OPENROAD_FLOW_HOME: /OpenROAD-flow-scripts
+      PROJECT_WORKSPACE: /workspace
     steps:
       - name: Check out project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,12 +31,20 @@ jobs:
       - name: Run software tests and verify RTL equivalence
         run: |
           docker run --rm --cpus=2 \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            --workdir /workspace \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=$PROJECT_WORKSPACE" \
+            --workdir "$PROJECT_WORKSPACE" \
+            --env OPENROAD_FLOW_HOME \
+            --env PROJECT_ROOT="$PROJECT_WORKSPACE" \
             "$OPENROAD_IMAGE" \
             bash -lc '
               set -euo pipefail
-              source /OpenROAD-flow-scripts/env.sh
+              source "$OPENROAD_FLOW_HOME/env.sh"
+              test "$PWD" = "$PROJECT_WORKSPACE"
+              test -r "$OPENROAD_FLOW_HOME/flow/Makefile"
+              test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/config.mk"
+              test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef"
+              test -r flow/configs/baseline.mk
+              test -r flow/configs/balanced.mk
               python3 -m unittest discover -s tests -v
               yosys -p "
                 read_verilog rtl/baseline.v rtl/balanced.v
@@ -45,8 +55,6 @@ jobs:
                 equiv_simple -seq 2
                 equiv_status -assert
               "
-              test -r /OpenROAD-flow-scripts/flow/platforms/sky130hd/config.mk
-              test -r /OpenROAD-flow-scripts/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef
               yosys -V
               openroad -version
             '
@@ -54,15 +62,18 @@ jobs:
       - name: Run both complete SKY130HD RTL-to-GDSII flows
         run: |
           docker run --rm --cpus=2 \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            --workdir /workspace \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=$PROJECT_WORKSPACE" \
+            --workdir "$PROJECT_WORKSPACE" \
+            --env OPENROAD_FLOW_HOME \
+            --env PROJECT_ROOT="$PROJECT_WORKSPACE" \
             "$OPENROAD_IMAGE" \
             bash -lc '
               set -euo pipefail
-              source /OpenROAD-flow-scripts/env.sh
-              python3 scripts/eda.py doctor --orfs-dir /OpenROAD-flow-scripts
-              python3 scripts/eda.py run --all --orfs-dir /OpenROAD-flow-scripts --cores 2
-              python3 scripts/render_artifacts.py --orfs-dir /OpenROAD-flow-scripts
+              source "$OPENROAD_FLOW_HOME/env.sh"
+              test "$PWD" = "$PROJECT_WORKSPACE"
+              python3 scripts/eda.py doctor
+              python3 scripts/eda.py run --all --cores 2
+              python3 scripts/render_artifacts.py --orfs-dir "$OPENROAD_FLOW_HOME"
             '
 
       - name: Add measured report to the workflow summary
