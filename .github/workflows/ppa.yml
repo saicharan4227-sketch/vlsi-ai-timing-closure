@@ -38,6 +38,8 @@ jobs:
               python3 -m unittest discover -s tests -v
               yosys -p "
                 read_verilog rtl/baseline.v rtl/balanced.v
+                proc
+                memory
                 equiv_make timing_demo_baseline timing_demo_balanced timing_equiv
                 hierarchy -top timing_equiv
                 equiv_simple -seq 2
