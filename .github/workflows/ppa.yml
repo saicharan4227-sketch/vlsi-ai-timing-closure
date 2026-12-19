@@ -1,0 +1,93 @@
+name: Cloud RTL-to-GDSII PPA
+
+run-name: SKY130HD PPA (${{ github.ref_name }})
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sky130-ppa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  physical-design:
+    name: Synthesize, route, analyze, and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENROAD_IMAGE: openroad/orfs@sha256:2e177cf6c7f093469247381bef02e71e34ee0943314cc555cc07ee835fd9dc46
+    steps:
+      - name: Check out project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pull the pinned, official ORFS toolchain
+        run: docker pull "$OPENROAD_IMAGE"
+
+      - name: Run software tests and verify RTL equivalence
+        run: |
+          docker run --rm --cpus=2 \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            "$OPENROAD_IMAGE" \
+            bash -lc '
+              set -euo pipefail
+              source /OpenROAD-flow-scripts/env.sh
+              python3 -m unittest discover -s tests -v
+              yosys -p "
+                read_verilog rtl/baseline.v rtl/balanced.v
+                equiv_make timing_demo_baseline timing_demo_balanced timing_equiv
+                hierarchy -top timing_equiv
+                equiv_simple -seq 2
+                equiv_status -assert
+              "
+              test -r /OpenROAD-flow-scripts/flow/platforms/sky130hd/config.mk
+              test -r /OpenROAD-flow-scripts/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef
+              yosys -V
+              openroad -version
+            '
+
+      - name: Run both complete SKY130HD RTL-to-GDSII flows
+        run: |
+          docker run --rm --cpus=2 \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            "$OPENROAD_IMAGE" \
+            bash -lc '
+              set -euo pipefail
+              source /OpenROAD-flow-scripts/env.sh
+              python3 scripts/eda.py doctor --orfs-dir /OpenROAD-flow-scripts
+              python3 scripts/eda.py run --all --orfs-dir /OpenROAD-flow-scripts --cores 2
+              python3 scripts/render_artifacts.py --orfs-dir /OpenROAD-flow-scripts
+            '
+
+      - name: Add measured report to the workflow summary
+        if: always()
+        run: |
+          if [ -f results/report.md ]; then
+            cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No complete PPA report was generated. See the run logs for the failing EDA stage." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload reports, layout, dashboard, and GDSII
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sky130hd-ppa-${{ github.run_number }}
+          path: |
+            README.md
+            LICENSE
+            docs/**
+            rtl/**
+            flow/configs/**
+            flow/constraints/**
+            scripts/**
+            dashboard/**
+            .github/workflows/ppa.yml
+            results/**
+            !results/.gitkeep
+          if-no-files-found: warn
+          retention-days: 7
