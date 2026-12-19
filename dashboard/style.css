@@ -1,0 +1,89 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --panel: #121d30;
+  --line: #25334b;
+  --muted: #91a1bb;
+  --text: #e8eef8;
+  --cyan: #42d4c8;
+  --blue: #7898ff;
+  --red: #ff7b88;
+  --amber: #ffc96b;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 75% -10%, #1c3351 0, var(--bg) 42%); color: var(--text); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 28px max(24px, calc((100% - 1240px) / 2)); border-bottom: 1px solid var(--line); }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.04em; }
+h1 span { color: var(--cyan); }
+h2 { margin-bottom: 8px; font-size: 20px; letter-spacing: -.02em; }
+h3 { margin-bottom: 14px; color: #b6c4d9; font-size: 13px; font-weight: 600; }
+.eyebrow { margin-bottom: 6px; color: var(--cyan); font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.status { border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px; color: var(--muted); font-size: 12px; }
+main { max-width: 1240px; margin: auto; padding: 30px 24px 48px; }
+.intro, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.intro { margin-bottom: 22px; }
+.intro p, .run-meta, .legend, .footnote { color: var(--muted); font-size: 12px; }
+.intro p { margin-bottom: 0; }
+.run-meta { text-align: right; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.metric-card, .panel, .chart-card { border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg, rgba(20,33,53,.96), rgba(15,25,41,.96)); }
+.metric-card { padding: 17px; }
+.metric-card .label { color: var(--muted); font-size: 11px; }
+.metric-card .value { display: block; margin: 8px 0 4px; font-size: 24px; font-weight: 650; letter-spacing: -.03em; }
+.metric-card .sub { color: var(--muted); font-size: 11px; }
+.panel { padding: 22px; margin-bottom: 16px; }
+.panel-heading { margin-bottom: 18px; }
+.panel-heading h2 { margin: 0; }
+.legend { display: flex; align-items: center; gap: 7px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot.base { background: var(--blue); }
+.dot.balanced { background: var(--cyan); margin-left: 9px; }
+.charts { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+.chart-card { min-width: 0; padding: 14px; }
+.layout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.layout-grid figure { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0e1828; }
+.layout-grid figcaption { margin: 0 0 8px; color: var(--muted); font-size: 11px; }
+.layout-grid img { display: block; width: 100%; min-height: 120px; max-height: 440px; object-fit: contain; background: #0b1220; }
+.layout-grid figure.missing img { display: none; }
+.layout-grid figure.missing::after { display: block; padding: 50px 10px; color: var(--muted); content: "Layout image is generated after both cloud EDA runs."; font-size: 12px; text-align: center; }
+.chart { min-height: 145px; }
+.chart svg { display: block; width: 100%; height: 145px; overflow: visible; }
+.chart text { fill: var(--muted); font: 10px "Segoe UI", Arial, sans-serif; }
+.chart .grid { stroke: #2a3952; stroke-width: 1; }
+.chart .bar-base { fill: var(--blue); }
+.chart .bar-balanced { fill: var(--cyan); }
+.empty { display: grid; min-height: 110px; place-items: center; color: var(--muted); font-size: 12px; text-align: center; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.columns .panel { margin-bottom: 0; }
+.path-row, .recommendation { padding: 12px 0; border-top: 1px solid var(--line); }
+.path-row:first-child, .recommendation:first-child { border-top: 0; }
+.path-type { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.endpoint { display: block; overflow-wrap: anywhere; font: 12px/1.6 Consolas, monospace; }
+.path-steps { display: flex; align-items: stretch; gap: 5px; overflow-x: auto; margin: 10px 0 0; padding: 2px 0 7px; list-style: none; }
+.path-steps li:not(.arrow) { min-width: 116px; max-width: 180px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #0e1828; }
+.path-steps li span, .path-steps li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.path-steps li span { font: 10px Consolas, monospace; }
+.path-steps li small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.path-steps .arrow { align-self: center; color: var(--cyan); }
+.slack { font-weight: 700; }
+.negative { color: var(--red); }
+.positive { color: var(--cyan); }
+.recommendation strong { display: block; margin-bottom: 4px; font-size: 12px; }
+.recommendation p { margin: 3px 0; color: var(--muted); font-size: 11px; }
+.recommendation .evidence { color: #d3deef; }
+.delta-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 12px; }
+.delta-table th, .delta-table td { padding: 9px 10px; border-top: 1px solid var(--line); text-align: right; }
+.delta-table th:first-child, .delta-table td:first-child { text-align: left; }
+.delta-table th { color: var(--muted); font-size: 10px; font-weight: 600; }
+.congestion-row { display: grid; grid-template-columns: minmax(180px, 1fr) 1fr minmax(90px, .4fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font: 11px/1.5 Consolas, monospace; }
+.congestion-row:first-child { border-top: 0; }
+.congestion-row .variant { color: var(--cyan); font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; }
+.congestion-row .key { overflow-wrap: anywhere; color: var(--muted); }
+.congestion-row .value { text-align: right; }
+.report-links { margin: 12px 0 0; font-size: 11px; }
+.report-links a { margin-right: 14px; color: var(--cyan); }
+.footnote { margin: 18px 2px 0; }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .charts { grid-template-columns: 1fr 1fr; } .chart-card:first-child { grid-column: span 2; } }
+@media (max-width: 620px) { .topbar, .intro, .panel-heading { align-items: flex-start; flex-direction: column; } .run-meta { text-align: left; } .cards, .charts, .columns, .layout-grid { grid-template-columns: 1fr; } .chart-card:first-child { grid-column: auto; } .congestion-row { grid-template-columns: 1fr auto; } .congestion-row .key { grid-column: 1; } .congestion-row .value { grid-column: 2; grid-row: 1 / span 2; align-self: center; } .panel { padding: 16px; } }

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timing Closure | PPA Review</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">OPENROAD / SKY130HD</p>
+      <h1>Timing Closure <span>Review</span></h1>
+    </div>
+    <div id="run-status" class="status">Loading measured run...</div>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <h2>Before and after</h2>
+        <p>Routed metrics from the baseline and balanced RTL variants. Missing tool data stays unavailable.</p>
+      </div>
+      <div id="run-meta" class="run-meta"></div>
+    </section>
+    <section id="metric-cards" class="cards"></section>
+    <section class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">MEASURED DELTAS</p><h2>Timing and physical metrics</h2></div>
+        <p class="legend"><span class="dot base"></span> Baseline <span class="dot balanced"></span> Balanced</p>
+      </div>
+      <div class="charts">
+        <div class="chart-card"><h3>Setup / hold WNS (ns)</h3><div id="timing-chart" class="chart"></div></div>
+        <div class="chart-card"><h3>Area (um2)</h3><div id="area-chart" class="chart"></div></div>
+        <div class="chart-card"><h3>Total power (W)</h3><div id="power-chart" class="chart"></div></div>
+      </div>
+      <div id="delta-table"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">PHYSICAL DESIGN</p><h2>Final placed-cell layouts</h2></div>
+        <p class="legend">Placement view derived from final DEF and SKY130HD LEF</p>
+      </div>
+      <div class="layout-grid">
+        <figure><figcaption>Baseline</figcaption><img src="../results/images/layout-baseline.svg" alt="Baseline standard-cell placement layout" onerror="this.closest('figure').classList.add('missing')"></figure>
+        <figure><figcaption>Balanced</figcaption><img src="../results/images/layout-balanced.svg" alt="Balanced standard-cell placement layout" onerror="this.closest('figure').classList.add('missing')"></figure>
+      </div>
+      <p class="footnote">These SVGs show standard-cell placement from the final DEF, not routed-metal masks or a rendered GDSII.</p>
+    </section>
+    <section class="panel">
+      <p class="eyebrow">ROUTING</p><h2>Congestion metrics</h2>
+      <div id="congestion"></div>
+    </section>
+    <section class="columns">
+      <article class="panel">
+        <p class="eyebrow">PATH ANALYSIS</p><h2>Critical paths</h2>
+        <div id="paths"></div>
+      </article>
+      <article class="panel">
+        <p class="eyebrow">ENGINEERING HINTS</p><h2>Recommendations</h2>
+        <div id="recommendations"></div>
+      </article>
+    </section>
+    <p class="footnote">Educational flow only. Check the SDC, corners, extraction quality and switching activity before drawing signoff conclusions. Recommendations are heuristic, not guaranteed improvements.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
