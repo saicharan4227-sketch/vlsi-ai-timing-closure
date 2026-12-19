@@ -49,8 +49,9 @@ function drawBars(target, entries, unit, digits = 3) {
       const x = Math.min(zeroX, endX);
       const width = Math.max(1, Math.abs(endX - zeroX));
       const barY = y + barIndex * 13;
+      const series = key === "base" ? (entry.baseLabel || "baseline") : "balanced";
       return `<rect class="${klass}" x="${x}" y="${barY}" width="${width}" height="8" rx="3">
-        <title>${escapeText(entry.label)} ${key}: ${number(value, digits)} ${escapeText(unit)}</title></rect>`;
+        <title>${escapeText(entry.label)} ${escapeText(series)}: ${number(value, digits)} ${escapeText(unit)}</title></rect>`;
     }).join("") + `<text x="0" y="${y + 10}">${escapeText(entry.label)}</text>`;
   }).join("");
   host.innerHTML = `<svg viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-label="${escapeText(unit)} comparison">
@@ -87,19 +88,19 @@ function renderRecommendations(comparison) {
   ).join("") || '<div class="empty">No recommendations are available.</div>';
 }
 
-function renderTable(comparison, delta) {
+function renderTable(comparison, delta, powerUnit) {
   const fields = [
     ["Setup TNS (ns)", "setup_tns_ns", "setup_tns_ns_delta"],
     ["Hold TNS (ns)", "hold_tns_ns", "hold_tns_ns_delta"],
     ["Area (um2)", "area_um2", "area_um2_change_percent"],
-    ["Power (W)", "power_w", "power_w_change_percent"],
+    [`Power (${powerUnit})`, "power_w", "power_w_change_percent"],
   ];
   const rows = fields.map(([label, key, deltaKey]) => {
     const before = comparison.baseline?.metrics?.[key];
     const after = comparison.balanced?.metrics?.[key];
     const change = delta[deltaKey];
     const suffix = deltaKey.endsWith("percent") ? "%" : " ns";
-    return `<tr><td>${label}</td><td>${number(before)}</td><td>${number(after)}</td><td>${number(change)}${typeof change === "number" ? suffix : ""}</td></tr>`;
+    return `<tr><td>${escapeText(label)}</td><td>${number(before)}</td><td>${number(after)}</td><td>${number(change)}${typeof change === "number" ? suffix : ""}</td></tr>`;
   }).join("");
   $("#delta-table").innerHTML = `<table class="delta-table"><thead><tr><th>Metric</th><th>Baseline</th><th>Balanced</th><th>Delta</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -139,41 +140,45 @@ function renderSingleDesign(report) {
   }
   const metrics = design.metrics || {};
   const variant = design.variant || "uploaded";
+  const powerUnit = design.tool_provenance?.power_units || "unit unavailable";
   $("#run-status").textContent = "Measured ORFS single-design run";
   $("#run-meta").textContent = `Run ${report.run.run_id} · ${report.run.platform} · core limit ${report.run.core_limit}`;
   $(".intro h2").textContent = "Uploaded design";
   $(".intro p").textContent = "Measured post-route metrics and recommendations for this uploaded RTL and SDC.";
+  $("#metrics-eyebrow").textContent = "MEASURED RESULTS";
   $("#comparison-legend").textContent = `${variant} · routed OpenROAD result`;
+  $("#power-chart-title").textContent = `Total power (${powerUnit})`;
   $("#metric-cards").innerHTML = [
     singleCard("Setup WNS", metrics.setup_wns_ns, "ns"),
     singleCard("Setup TNS", metrics.setup_tns_ns, "ns"),
     singleCard("Hold WNS", metrics.hold_wns_ns, "ns"),
     singleCard("Hold TNS", metrics.hold_tns_ns, "ns"),
     singleCard("Cell area", metrics.area_um2, "um2", 1),
-    singleCard("Total power", metrics.power_w, design.tool_provenance?.power_units || "unit unavailable", 6),
+    singleCard("Total power", metrics.power_w, powerUnit, 8),
   ].join("");
   drawBars("#timing-chart", [
-    { label: "Setup", base: metrics.setup_wns_ns },
-    { label: "Hold", base: metrics.hold_wns_ns },
+    { label: "Setup", base: metrics.setup_wns_ns, baseLabel: variant },
+    { label: "Hold", base: metrics.hold_wns_ns, baseLabel: variant },
   ], "ns");
   drawBars("#area-chart", [{ label: "Area", base: metrics.area_um2 }], "um2", 1);
   drawBars("#power-chart", [{
     label: "Power",
     base: metrics.power_w,
-  }], design.tool_provenance?.power_units || "unit unavailable", 6);
+    baseLabel: variant,
+  }], powerUnit, 8);
   renderPaths({ [variant]: design });
   renderRecommendations({ [variant]: design });
   renderCongestion({ [variant]: design });
   renderLayouts([{ label: `${variant} final placement`, variant }]);
   const rows = [
-    ["Setup TNS (ns)", metrics.setup_tns_ns],
-    ["Hold TNS (ns)", metrics.hold_tns_ns],
-    ["Cell area (um2)", metrics.area_um2],
-    ["Total power (W)", metrics.power_w],
-    ["Setup status", design.setup_status],
-    ["Hold status", design.hold_status],
-  ].map(([label, value]) =>
-    `<tr><td>${escapeText(label)}</td><td>${escapeText(typeof value === "number" ? number(value) : value)}</td></tr>`
+    ["Setup TNS (ns)", metrics.setup_tns_ns, 4],
+    ["Hold TNS (ns)", metrics.hold_tns_ns, 4],
+    ["Cell area (um2)", metrics.area_um2, 2],
+    [`Total power (${powerUnit})`, metrics.power_w, 8],
+    ["Setup status", design.setup_status, 3],
+    ["Hold status", design.hold_status, 3],
+  ].map(([label, value, digits]) =>
+    `<tr><td>${escapeText(label)}</td><td>${escapeText(typeof value === "number" ? number(value, digits) : value)}</td></tr>`
   ).join("");
   $("#delta-table").innerHTML = `<table class="delta-table"><thead><tr><th>Measured metric</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -291,6 +296,7 @@ async function main() {
     $("#run-status").textContent = "Measured ORFS run";
     $("#run-meta").textContent = `Run ${report.run.run_id} · ${report.run.platform} · core limit ${report.run.core_limit}`;
     const powerUnit = balanced.tool_provenance?.power_units || baseline.tool_provenance?.power_units || "unit unavailable";
+    $("#power-chart-title").textContent = `Total power (${powerUnit})`;
     $("#metric-cards").innerHTML = [
       card("Setup WNS", baseline.metrics.setup_wns_ns, balanced.metrics.setup_wns_ns, "ns"),
       card("Hold WNS", baseline.metrics.hold_wns_ns, balanced.metrics.hold_wns_ns, "ns"),
@@ -305,7 +311,7 @@ async function main() {
     drawBars("#power-chart", [{ label: "Power", base: baseline.metrics.power_w, balanced: balanced.metrics.power_w }], powerUnit, 6);
     renderPaths({ baseline, balanced });
     renderRecommendations({ baseline, balanced });
-    renderTable({ baseline, balanced }, report.delta_balanced_minus_baseline || {});
+    renderTable({ baseline, balanced }, report.delta_balanced_minus_baseline || {}, powerUnit);
     renderCongestion({ baseline, balanced });
     renderLayouts([
       { label: "Baseline", variant: "baseline" },
