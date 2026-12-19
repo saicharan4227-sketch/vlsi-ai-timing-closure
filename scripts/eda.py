@@ -20,9 +20,21 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from .analysis import compare_variants, load_json, parse_paths, summarize_variant
+    from .analysis import (
+        compare_variants,
+        load_json,
+        parse_final_timing_paths,
+        parse_paths,
+        summarize_variant,
+    )
 else:
-    from analysis import compare_variants, load_json, parse_paths, summarize_variant
+    from analysis import (
+        compare_variants,
+        load_json,
+        parse_final_timing_paths,
+        parse_paths,
+        summarize_variant,
+    )
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -223,11 +235,28 @@ def _load_variant(flow_home: Path, variant: str) -> dict[str, Any]:
         "setup violations": reports / "setup_violations.json",
         "hold violations": reports / "hold_violations.json",
         "congestion report": reports / "congestion.rpt",
+        "final timing report": reports / "6_finish.rpt",
     }
     missing = [f"{label}: {path}" for label, path in required.items() if not path.is_file()]
     if missing:
         raise FileNotFoundError("Required flow outputs are missing:\n" + "\n".join(missing))
     metrics = load_json(required["metadata"])
+    final_paths = parse_final_timing_paths(
+        required["final timing report"].read_text(encoding="utf-8")
+    )
+    for path_name, metric_name in (
+        ("setup", "finish__timing__setup__ws"),
+        ("hold", "finish__timing__hold__ws"),
+    ):
+        metric = metrics.get(metric_name)
+        if isinstance(metric, (int, float)) and not isinstance(metric, bool):
+            report_slack = final_paths[path_name]["slack_ns"]
+            if abs(report_slack - float(metric)) > 0.0051:
+                raise ValueError(
+                    f"Final {path_name} path slack {report_slack} ns does not match "
+                    f"ORFS WNS {metric} ns."
+                )
+            final_paths[path_name]["slack_ns"] = float(metric)
     summary = summarize_variant(
         variant,
         metrics,
@@ -236,6 +265,7 @@ def _load_variant(flow_home: Path, variant: str) -> dict[str, Any]:
         parse_paths(load_json(required["setup violations"])),
         parse_paths(load_json(required["hold violations"])),
         reports,
+        final_paths=final_paths,
     )
     summary["gds_file"] = str(gds)
     return summary

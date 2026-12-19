@@ -1,7 +1,12 @@
 from pathlib import Path
 import unittest
 
-from scripts.analysis import compare_variants, parse_paths, summarize_variant
+from scripts.analysis import (
+    compare_variants,
+    parse_final_timing_paths,
+    parse_paths,
+    summarize_variant,
+)
 
 
 class AnalysisTests(unittest.TestCase):
@@ -28,6 +33,41 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(paths[0]["endpoint"], "u1/D")
         self.assertEqual(paths[0]["data_arrival_time_ns"], 9.2)
         self.assertEqual(paths[0]["steps"][0]["arrival_ns"], 0.1)
+
+    def test_summary_uses_final_report_paths_instead_of_earlier_hook_paths(self):
+        final_paths = parse_final_timing_paths(
+            """finish report_checks -path_delay min
+Startpoint: d[0] (input port)
+Endpoint: q[0]/D (register input)
+0.42   data arrival time
+0.14   slack (MET)
+==========
+finish report_checks -path_delay max
+Startpoint: a[1] (input port)
+Endpoint: q[15]/D (register input)
+3.49   data arrival time
+6.62   slack (MET)
+==========
+"""
+        )
+        summary = summarize_variant(
+            "baseline",
+            {
+                "finish__timing__setup__ws": 6.62009,
+                "finish__timing__hold__ws": 0.144605,
+            },
+            [{"startpoint": "old", "endpoint": "old/D", "slack_ns": 6.73}],
+            [{"startpoint": "old", "endpoint": "old/D", "slack_ns": 0.137}],
+            [],
+            [],
+            Path("reports"),
+            final_paths=final_paths,
+        )
+
+        self.assertEqual(summary["critical_setup_path"]["startpoint"], "a[1]")
+        self.assertEqual(summary["critical_setup_path"]["slack_ns"], 6.62)
+        self.assertEqual(summary["critical_hold_path"]["slack_ns"], 0.14)
+        self.assertEqual(summary["critical_setup_path"]["source_report"], "6_finish.rpt")
 
     def test_missing_metrics_remain_unknown(self):
         summary = summarize_variant("baseline", {}, [], [], [], [], Path("reports"))
