@@ -46,15 +46,32 @@ jobs:
               : "${PROJECT_WORKSPACE:?PROJECT_WORKSPACE must be passed into the container}"
               : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
               source "$OPENROAD_FLOW_HOME/env.sh"
-              test "$PWD" = "$PROJECT_WORKSPACE"
-              test "$PROJECT_ROOT" = "$PROJECT_WORKSPACE"
-              test -d "$PROJECT_ROOT"
-              test -w "$PROJECT_WORKSPACE/results"
-              test -r "$OPENROAD_FLOW_HOME/flow/Makefile"
-              test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/config.mk"
-              test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef"
-              test -r flow/configs/baseline.mk
-              test -r flow/configs/balanced.mk
+              printf 'Container identity: '; id
+              printf 'Container cwd: %s; expected workspace: %s\n' "$PWD" "$PROJECT_WORKSPACE"
+              if [ "$PWD" != "$PROJECT_WORKSPACE" ]; then
+                echo "Preflight failed: container cwd does not match PROJECT_WORKSPACE" >&2
+                exit 1
+              fi
+              if [ "$PROJECT_ROOT" != "$PROJECT_WORKSPACE" ] || [ ! -d "$PROJECT_ROOT" ]; then
+                echo "Preflight failed: PROJECT_ROOT does not identify the mounted workspace" >&2
+                exit 1
+              fi
+              if [ ! -w "$PROJECT_WORKSPACE/results" ]; then
+                echo "Preflight failed: results directory is not writable" >&2
+                ls -ld "$PROJECT_WORKSPACE" "$PROJECT_WORKSPACE/results" >&2
+                exit 1
+              fi
+              for path in \
+                "$OPENROAD_FLOW_HOME/flow/Makefile" \
+                "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/config.mk" \
+                "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef" \
+                flow/configs/baseline.mk \
+                flow/configs/balanced.mk; do
+                if [ ! -r "$path" ]; then
+                  printf 'Preflight failed: required file is not readable: %s\n' "$path" >&2
+                  exit 1
+                fi
+              done
               python3 -m unittest discover -s tests -v
               yosys -p "
                 read_verilog rtl/baseline.v rtl/balanced.v
