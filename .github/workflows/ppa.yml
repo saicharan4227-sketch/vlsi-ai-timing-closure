@@ -46,6 +46,7 @@ jobs:
               : "${PROJECT_WORKSPACE:?PROJECT_WORKSPACE must be passed into the container}"
               : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
               source "$OPENROAD_FLOW_HOME/env.sh"
+              mkdir -p "$PROJECT_WORKSPACE/results"
               printf "Container identity: "; id
               printf "Container cwd: %s; expected workspace: %s\n" "$PWD" "$PROJECT_WORKSPACE"
               if [ "$PWD" != "$PROJECT_WORKSPACE" ]; then
@@ -101,6 +102,7 @@ jobs:
               : "${PROJECT_WORKSPACE:?PROJECT_WORKSPACE must be passed into the container}"
               : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
               source "$OPENROAD_FLOW_HOME/env.sh"
+              mkdir -p "$PROJECT_WORKSPACE/results"
               test "$PWD" = "$PROJECT_WORKSPACE"
               test "$PROJECT_ROOT" = "$PROJECT_WORKSPACE"
               test -d "$PROJECT_ROOT"
