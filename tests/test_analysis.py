@@ -69,6 +69,32 @@ Endpoint: q[15]/D (register input)
         self.assertEqual(summary["critical_hold_path"]["slack_ns"], 0.14)
         self.assertEqual(summary["critical_setup_path"]["source_report"], "6_finish.rpt")
 
+    def test_final_report_parser_accepts_wrapped_register_and_port_endpoints(self):
+        paths = parse_final_timing_paths(
+            """finish report_checks -path_delay min
+Startpoint: count[7]$_SDFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core_clk)
+Endpoint: count[7]$_SDFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core_clk)
+0.65   data arrival time
+0.37   slack (MET)
+==========
+finish report_checks -path_delay max
+Startpoint: count[2]$_SDFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core_clk)
+Endpoint: count[2]
+          (output port clocked by core_clk)
+1.15   data arrival time
+7.75   slack (MET)
+==========
+"""
+        )
+
+        self.assertEqual(paths["setup"]["startpoint"], "count[2]$_SDFFE_PN0P_")
+        self.assertEqual(paths["setup"]["endpoint"], "count[2]")
+        self.assertEqual(paths["setup"]["slack_ns"], 7.75)
+        self.assertEqual(paths["hold"]["endpoint"], "count[7]$_SDFFE_PN0P_")
+
     def test_missing_metrics_remain_unknown(self):
         summary = summarize_variant("baseline", {}, [], [], [], [], Path("reports"))
         self.assertIsNone(summary["metrics"]["setup_wns_ns"])

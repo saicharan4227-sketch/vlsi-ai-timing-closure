@@ -95,8 +95,16 @@ def parse_final_timing_paths(report: str) -> dict[str, dict[str, Any]]:
         end = report.find("\n==========", start + len(marker))
         section = report[start:end] if end >= 0 else report[start:]
 
-        startpoint = re.search(r"^Startpoint: (.+?) \(", section, re.MULTILINE)
-        endpoint = re.search(r"^Endpoint: (.+?) \(", section, re.MULTILINE)
+        startpoint = re.search(
+            r"^Startpoint:[ \t]*(.+?)(?:[ \t]+\(|[ \t]*$)",
+            section,
+            re.MULTILINE,
+        )
+        endpoint = re.search(
+            r"^Endpoint:[ \t]*(.+?)(?:[ \t]+\(|[ \t]*$)",
+            section,
+            re.MULTILINE,
+        )
         slack = re.search(
             r"^[ \t]*([+-]?(?:\d+(?:\.\d*)?|\.\d+))[ \t]+slack[ \t]+\((?:MET|VIOLATED)\)",
             section,
