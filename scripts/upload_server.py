@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import re
 import shutil
 import subprocess
@@ -216,7 +217,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         content = target.read_bytes()
-        content_type = "text/html; charset=utf-8" if target.suffix == ".html" else self.guess_type(str(target))
+        content_type = (
+            "text/html; charset=utf-8"
+            if target.suffix == ".html"
+            else mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        )
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
