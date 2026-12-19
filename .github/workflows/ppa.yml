@@ -3,6 +3,9 @@ name: Cloud RTL-to-GDSII PPA
 run-name: SKY130HD PPA (${{ github.ref_name }})
 
 on:
+  push:
+    branches:
+      - 'repair/**'
   workflow_dispatch:
 
 permissions:
@@ -34,12 +37,19 @@ jobs:
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=$PROJECT_WORKSPACE" \
             --workdir "$PROJECT_WORKSPACE" \
             --env OPENROAD_FLOW_HOME \
+            --env PROJECT_WORKSPACE \
             --env PROJECT_ROOT="$PROJECT_WORKSPACE" \
             "$OPENROAD_IMAGE" \
             bash -lc '
               set -euo pipefail
+              : "${OPENROAD_FLOW_HOME:?OPENROAD_FLOW_HOME must be set}"
+              : "${PROJECT_WORKSPACE:?PROJECT_WORKSPACE must be passed into the container}"
+              : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
               source "$OPENROAD_FLOW_HOME/env.sh"
               test "$PWD" = "$PROJECT_WORKSPACE"
+              test "$PROJECT_ROOT" = "$PROJECT_WORKSPACE"
+              test -d "$PROJECT_ROOT"
+              test -w "$PROJECT_WORKSPACE/results"
               test -r "$OPENROAD_FLOW_HOME/flow/Makefile"
               test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/config.mk"
               test -r "$OPENROAD_FLOW_HOME/flow/platforms/sky130hd/lef/sky130_fd_sc_hd_merged.lef"
@@ -65,14 +75,21 @@ jobs:
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=$PROJECT_WORKSPACE" \
             --workdir "$PROJECT_WORKSPACE" \
             --env OPENROAD_FLOW_HOME \
+            --env PROJECT_WORKSPACE \
             --env PROJECT_ROOT="$PROJECT_WORKSPACE" \
             "$OPENROAD_IMAGE" \
             bash -lc '
               set -euo pipefail
+              : "${OPENROAD_FLOW_HOME:?OPENROAD_FLOW_HOME must be set}"
+              : "${PROJECT_WORKSPACE:?PROJECT_WORKSPACE must be passed into the container}"
+              : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
               source "$OPENROAD_FLOW_HOME/env.sh"
               test "$PWD" = "$PROJECT_WORKSPACE"
-              python3 scripts/eda.py doctor
-              python3 scripts/eda.py run --all --cores 2
+              test "$PROJECT_ROOT" = "$PROJECT_WORKSPACE"
+              test -d "$PROJECT_ROOT"
+              test -w "$PROJECT_WORKSPACE/results"
+              python3 scripts/eda.py doctor --orfs-dir "$OPENROAD_FLOW_HOME"
+              python3 scripts/eda.py run --all --orfs-dir "$OPENROAD_FLOW_HOME" --cores 2
               python3 scripts/render_artifacts.py --orfs-dir "$OPENROAD_FLOW_HOME"
             '
 

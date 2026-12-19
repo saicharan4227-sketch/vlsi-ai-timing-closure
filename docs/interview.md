@@ -41,7 +41,7 @@ No. It is a transparent rules engine that maps measured slack and path data to i
 
 ### 8. How is the EDA flow run without installing tools locally?
 
-GitHub Actions runs the project in a digest-pinned official ORFS Linux container. That environment provides Yosys, OpenROAD/OpenSTA and SKY130HD; the Windows host does not install them. The workflow is manual-only, serializes the two variants, caps CPU and runtime, and uploads reports with a short retention period.
+GitHub Actions runs the project in a digest-pinned official ORFS Linux container. That environment provides Yosys, OpenROAD/OpenSTA and SKY130HD; the Windows host does not install them. Pushes to the repair branch trigger the workflow automatically; it also supports manual dispatch, serializes the two variants, caps CPU and runtime, and uploads reports with a short retention period.
 
 ### 9. What would you improve next?
 

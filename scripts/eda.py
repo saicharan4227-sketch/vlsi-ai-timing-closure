@@ -13,6 +13,7 @@ import shutil
 import socketserver
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from pathlib import Path
@@ -60,6 +61,7 @@ def command_doctor(args: argparse.Namespace) -> int:
     print(f"Host: {platform.platform()}")
     print(f"Python: {sys.version.split()[0]}")
     missing = _check_tools()
+    home: Path | None = None
     if args.orfs_dir:
         try:
             home = _flow_home(args.orfs_dir)
@@ -78,14 +80,73 @@ def command_doctor(args: argparse.Namespace) -> int:
         print("ORFS checkout: not configured")
         missing.append("ORFS checkout (set OPENROAD_FLOW_HOME or pass --orfs-dir)")
 
+    for env_name in ("PROJECT_WORKSPACE", "PROJECT_ROOT"):
+        value = os.environ.get(env_name)
+        if value and Path(value).expanduser().resolve() != ROOT:
+            print(f"{env_name}={value!r} does not match project root {ROOT}")
+            missing.append(f"{env_name} path mismatch")
+
+    required_inputs = (
+        ROOT / "rtl" / "baseline.v",
+        ROOT / "rtl" / "balanced.v",
+        ROOT / "flow" / "configs" / "baseline.mk",
+        ROOT / "flow" / "configs" / "balanced.mk",
+        ROOT / "flow" / "constraints" / "timing_demo.sdc",
+        ROOT / "scripts" / "sta_reports.tcl",
+    )
+    for path in required_inputs:
+        if not path.is_file():
+            print(f"Project input missing: {path}")
+            missing.append(f"project input {path.relative_to(ROOT)}")
+
+    if home is not None:
+        required_platform_files = (
+            home / "flow" / "platforms" / "sky130hd" / "config.mk",
+            home / "flow" / "platforms" / "sky130hd" / "lef" / "sky130_fd_sc_hd_merged.lef",
+        )
+        for path in required_platform_files:
+            if not path.is_file():
+                print(f"SKY130HD platform file missing: {path}")
+                missing.append(f"SKY130HD platform file {path}")
+        for command in ("yosys", "openroad"):
+            location = shutil.which(command)
+            if location is None:
+                continue
+            tool_path = Path(location).resolve()
+            try:
+                tool_path.relative_to(home)
+            except ValueError:
+                print(f"{command} resolves outside the selected ORFS checkout: {tool_path}")
+                missing.append(f"{command} path outside ORFS checkout")
+
+    results_dir = ROOT / "results"
+    if not results_dir.is_dir():
+        print(f"Project results directory missing: {results_dir}")
+        missing.append("project results directory")
+    else:
+        try:
+            with tempfile.TemporaryFile(dir=results_dir):
+                pass
+        except OSError as error:
+            print(f"Project results directory is not writable: {error}")
+            missing.append("writable project results directory")
+
     for command in ("make", "yosys", "openroad", "sta", "iverilog", "vvp"):
         location = shutil.which(command)
         print(f"{command}: {location or ('not installed' if command in ('sta', 'iverilog', 'vvp') else 'MISSING')}")
     print("Note: standalone sta is optional; the routed report hook uses OpenROAD's integrated OpenSTA engine.")
+    for command, argument in (("yosys", "-V"), ("openroad", "-version")):
+        if shutil.which(command) is None:
+            continue
+        try:
+            print(f"{command} version: {_tool_version(command, argument)}")
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"{command} version probe failed: {error}")
+            missing.append(f"{command} version probe")
     if missing:
         print("Flow unavailable: " + ", ".join(missing))
         return 1
-    print("EDA runner prerequisites found. SKY130HD files are checked by ORFS during the run.")
+    print("EDA runner, project paths, writable results directory, and SKY130HD files are available.")
     return 0
 
 
@@ -146,7 +207,10 @@ def _tool_version(command: str, argument: str) -> str:
         stderr=subprocess.STDOUT,
         text=True,
     )
-    return result.stdout.strip().splitlines()[0]
+    lines = result.stdout.strip().splitlines()
+    if not lines:
+        raise ValueError(f"{command} {argument} produced no version output")
+    return lines[0]
 
 
 def _load_variant(flow_home: Path, variant: str) -> dict[str, Any]:
@@ -192,7 +256,7 @@ def _archive_variant(flow_home: Path, variant: str, summary: dict[str, Any]) -> 
     flow_results = flow_home / "flow" / "results" / "sky130hd" / nickname / "base"
     output_results = archive / "results"
     output_results.mkdir(parents=True, exist_ok=True)
-    for filename in ("6_final.gds", "6_final.def"):
+    for filename in ("6_final.gds", "6_final.def", "6_final.spef"):
         source = flow_results / filename
         if not source.is_file():
             raise FileNotFoundError(f"ORFS final layout file is missing: {source}")
@@ -202,6 +266,26 @@ def _archive_variant(flow_home: Path, variant: str, summary: dict[str, Any]) -> 
     summary["logs_directory"] = f"results/variants/{variant}/logs"
     summary["gds_file"] = f"results/variants/{variant}/results/6_final.gds"
     summary["def_file"] = f"results/variants/{variant}/results/6_final.def"
+    summary["spef_file"] = f"results/variants/{variant}/results/6_final.spef"
+
+
+def _archive_diagnostics(flow_home: Path, variant: str, error: Exception) -> None:
+    nickname = NICKNAMES[variant]
+    diagnostic_root = ROOT / "results" / "diagnostics" / variant
+    diagnostic_root.mkdir(parents=True, exist_ok=True)
+    (diagnostic_root / "failure.txt").write_text(
+        f"{type(error).__name__}: {error}\n",
+        encoding="utf-8",
+    )
+
+    sources = {
+        "logs": flow_home / "flow" / "logs" / "sky130hd" / nickname / "base",
+        "reports": flow_home / "flow" / "reports" / "sky130hd" / nickname / "base",
+        "results": flow_home / "flow" / "results" / "sky130hd" / nickname / "base",
+    }
+    for label, source in sources.items():
+        if source.is_dir():
+            shutil.copytree(source, diagnostic_root / label, dirs_exist_ok=True)
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -232,11 +316,15 @@ def command_run(args: argparse.Namespace) -> int:
         if not config.is_file():
             raise FileNotFoundError(f"Project flow configuration not found: {config}")
         print(f"\n=== Running {variant} (serial, {args.cores} core(s)) ===", flush=True)
-        _run_make(flow, config, args.cores, "finish")
-        _run_make(flow, config, args.cores, "metadata-generate")
-        measured[variant] = _load_variant(home, variant)
-        measured[variant]["input_sha256"] = _input_hashes(variant)
-        _archive_variant(home, variant, measured[variant])
+        try:
+            _run_make(flow, config, args.cores, "finish")
+            _run_make(flow, config, args.cores, "metadata-generate")
+            measured[variant] = _load_variant(home, variant)
+            measured[variant]["input_sha256"] = _input_hashes(variant)
+            _archive_variant(home, variant, measured[variant])
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            _archive_diagnostics(home, variant, error)
+            raise
 
     run_info = {
         "run_id": time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()),
