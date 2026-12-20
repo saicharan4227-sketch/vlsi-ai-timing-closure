@@ -75,6 +75,22 @@ In the dashboard's **Run a new RTL design** panel, enter the top-level module, c
 
 The uploaded-design run performs synthesis and physical optimization through ORFS and reports evidence-based recommendations. It does **not** invent a before/after RTL comparison or claim an RTL transformation; for a measured optimization comparison, make and formally verify a separate candidate RTL revision, then run the baseline/balanced comparison flow.
 
+## Windows installer
+
+The project provides a small Windows self-extracting installer at [dist/VLSI-AI-Timing-Closure-Setup.exe](dist/VLSI-AI-Timing-Closure-Setup.exe). It installs a clean checkout of the public `repair/ci-hardening` branch into `%LOCALAPPDATA%\Programs\VLSI-AI-Timing-Closure` and adds a Start menu shortcut. It does not require administrator privileges. If that folder already contains a clean checkout on the expected branch, the installer performs a fast-forward-only update; it refuses to overwrite a non-Git folder, a different branch, or uncommitted changes.
+
+The installer downloads the project from GitHub, so an internet connection and Git for Windows are required during installation. Launching the dashboard/upload bridge requires Python 3. Submitting RTL additionally requires the GitHub CLI (`gh`) to be authenticated for this repository. Open **VLSI AI Timing Closure** from the Start menu; the dashboard upload panel explains the accepted files and publication consent. The repository is public, so submitted RTL/SDC and cloud artifacts are public.
+
+EDA tools are **not** installed on Windows. The installer only places the project source and launcher locally; synthesis, timing analysis, and physical design still run in GitHub Actions using the pinned ORFS/SKY130HD container. The installer does not install Git, Python, the GitHub CLI, or EDA dependencies.
+
+To rebuild the self-extracting installer on Windows with the built-in IExpress utility:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1
+```
+
+The executable is unsigned; Windows SmartScreen may show its standard warning. Verify its origin by downloading it from this repository and checking its published commit.
+
 For code-only tests with Python already available, the parser and renderer tests use only the Python standard library:
 
 ```powershell
