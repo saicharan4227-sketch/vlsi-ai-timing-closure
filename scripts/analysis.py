@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,52 @@ def parse_paths(payload: Any) -> list[dict[str, Any]]:
     return normalized
 
 
+def parse_final_timing_paths(report: str) -> dict[str, dict[str, Any]]:
+    """Extract final setup/hold critical paths from the ORFS finish report."""
+    paths = {}
+    for path_type, name in (("max", "setup"), ("min", "hold")):
+        marker = f"finish report_checks -path_delay {path_type}"
+        start = report.find(marker)
+        if start < 0:
+            raise ValueError(f"Final timing report is missing {marker}.")
+        end = report.find("\n==========", start + len(marker))
+        section = report[start:end] if end >= 0 else report[start:]
+
+        startpoint = re.search(
+            r"^Startpoint:[ \t]*(.+?)(?:[ \t]+\(|[ \t]*$)",
+            section,
+            re.MULTILINE,
+        )
+        endpoint = re.search(
+            r"^Endpoint:[ \t]*(.+?)(?:[ \t]+\(|[ \t]*$)",
+            section,
+            re.MULTILINE,
+        )
+        slack = re.search(
+            r"^[ \t]*([+-]?(?:\d+(?:\.\d*)?|\.\d+))[ \t]+slack[ \t]+\((?:MET|VIOLATED)\)",
+            section,
+            re.MULTILINE,
+        )
+        arrival = re.search(
+            r"^[ \t]*([+-]?(?:\d+(?:\.\d*)?|\.\d+))[ \t]+data arrival time",
+            section,
+            re.MULTILINE,
+        )
+        if startpoint is None or endpoint is None or slack is None:
+            raise ValueError(f"Could not parse the final {name} timing path.")
+
+        paths[name] = {
+            "startpoint": startpoint.group(1),
+            "endpoint": endpoint.group(1),
+            "path_type": path_type,
+            "slack_ns": float(slack.group(1)),
+            "data_arrival_time_ns": float(arrival.group(1)) if arrival else None,
+            "steps": [],
+            "source_report": "6_finish.rpt",
+        }
+    return paths
+
+
 def load_json(path: Path) -> Any:
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
@@ -110,6 +157,7 @@ def summarize_variant(
     setup_violations: list[dict[str, Any]],
     hold_violations: list[dict[str, Any]],
     report_directory: Path,
+    final_paths: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     values = {
         key: _metric_value(metrics, metric_name)
@@ -126,6 +174,16 @@ def summarize_variant(
     }
     setup_wns = values["setup_wns_ns"]
     hold_wns = values["hold_wns_ns"]
+    critical_setup_path = (
+        final_paths["setup"]
+        if final_paths is not None
+        else (setup_paths[0] if setup_paths else None)
+    )
+    critical_hold_path = (
+        final_paths["hold"]
+        if final_paths is not None
+        else (hold_paths[0] if hold_paths else None)
+    )
 
     return {
         "variant": variant,
@@ -143,10 +201,10 @@ def summarize_variant(
         "hold_status": _violation_status(hold_wns),
         "reported_setup_violation_paths": len(setup_violations),
         "reported_hold_violation_paths": len(hold_violations),
-        "critical_setup_path": setup_paths[0] if setup_paths else None,
-        "critical_hold_path": hold_paths[0] if hold_paths else None,
+        "critical_setup_path": critical_setup_path,
+        "critical_hold_path": critical_hold_path,
         "recommendations": recommendations(
-            values, setup_paths[0] if setup_paths else None, hold_paths[0] if hold_paths else None
+            values, critical_setup_path, critical_hold_path
         ),
         "report_directory": str(report_directory),
     }

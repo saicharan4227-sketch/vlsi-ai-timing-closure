@@ -345,7 +345,7 @@ def render_markdown_report(report: dict[str, Any], output: Path) -> None:
             "",
             "- `dashboard.html` is a self-contained browser dashboard.",
             "- `images/ppa-comparison.svg` and `images/layout-*.svg` are generated visualizations.",
-            "- `variants/<variant>/results/6_final.gds` and `6_final.def` are copied from the completed ORFS flow.",
+            "- `variants/<variant>/results/6_final.gds`, `6_final.def`, and `6_final.spef` are copied from the completed ORFS flow.",
             "- `variants/<variant>/reports/` and `logs/` contain raw tool outputs.",
             "",
             "The layout SVG shows standard-cell placements from the final DEF using SKY130HD LEF cell sizes. It is not a rendered GDSII mask view. Power uses the flow's actual default/vectorless activity assumptions unless an activity file is explicitly configured.",

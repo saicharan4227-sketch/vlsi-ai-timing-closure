@@ -36,6 +36,25 @@ main { max-width: 1240px; margin: auto; padding: 30px 24px 48px; }
 .panel { padding: 22px; margin-bottom: 16px; }
 .panel-heading { margin-bottom: 18px; }
 .panel-heading h2 { margin: 0; }
+.upload-panel { border-color: #315268; }
+.upload-status { margin: 0; color: var(--muted); font-size: 11px; }
+.upload-status.ready { color: var(--cyan); }
+.upload-status.error { color: var(--amber); }
+.upload-help, .sdc-subset { max-width: 920px; color: var(--muted); font-size: 12px; }
+.upload-help code, .sdc-subset code { color: #d3deef; font: 11px Consolas, monospace; }
+.upload-field { display: grid; gap: 7px; color: #c5d0e0; font-size: 12px; }
+.upload-field input[type="text"], .upload-field input[type="file"] { width: 100%; min-height: 42px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: #0e1828; color: var(--text); font: inherit; }
+.upload-field input[type="file"] { padding: 7px; }
+.file-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.sdc-subset { margin: 12px 0; }
+.consent { display: flex; align-items: flex-start; gap: 9px; max-width: 980px; color: var(--amber); font-size: 11px; }
+.consent input { margin-top: 2px; accent-color: var(--cyan); }
+.upload-actions { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.upload-actions button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 7px; background: var(--cyan); color: #07151b; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.upload-actions button:disabled { background: #334459; color: #91a1bb; cursor: not-allowed; }
+#upload-message { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.upload-run { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #0e1828; color: var(--muted); font-size: 11px; }
+.upload-run a { color: var(--cyan); }
 .legend { display: flex; align-items: center; gap: 7px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot.base { background: var(--blue); }
@@ -86,4 +105,4 @@ main { max-width: 1240px; margin: auto; padding: 30px 24px 48px; }
 .report-links a { margin-right: 14px; color: var(--cyan); }
 .footnote { margin: 18px 2px 0; }
 @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .charts { grid-template-columns: 1fr 1fr; } .chart-card:first-child { grid-column: span 2; } }
-@media (max-width: 620px) { .topbar, .intro, .panel-heading { align-items: flex-start; flex-direction: column; } .run-meta { text-align: left; } .cards, .charts, .columns, .layout-grid { grid-template-columns: 1fr; } .chart-card:first-child { grid-column: auto; } .congestion-row { grid-template-columns: 1fr auto; } .congestion-row .key { grid-column: 1; } .congestion-row .value { grid-column: 2; grid-row: 1 / span 2; align-self: center; } .panel { padding: 16px; } }
+@media (max-width: 620px) { .topbar, .intro, .panel-heading { align-items: flex-start; flex-direction: column; } .run-meta { text-align: left; } .cards, .charts, .columns, .layout-grid, .file-fields { grid-template-columns: 1fr; } .chart-card:first-child { grid-column: auto; } .congestion-row { grid-template-columns: 1fr auto; } .congestion-row .key { grid-column: 1; } .congestion-row .value { grid-column: 2; grid-row: 1 / span 2; align-self: center; } .panel { padding: 16px; } }
